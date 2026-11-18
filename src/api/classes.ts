@@ -17,6 +17,20 @@ export async function addClass(user: User, classCode: string, className: string)
   return error
 }
 
+export async function deleteClass(id: string) {
+  const { error } = await supabase
+    .from('classes')
+    .delete().eq('id', id)
+  return error
+}
+
+export async function updateClass(id: string, changes: Partial<Omit<Class, 'id' | 'user_id'>>){
+  const { error } = await supabase
+  .from('classes')
+  .update(changes).eq('id', id)
+  return error
+}
+
 export type Class = {
   id: string
   code: string
