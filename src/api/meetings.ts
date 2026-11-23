@@ -16,19 +16,19 @@ export async function listAllMeetings(): Promise<Meeting[]>  {
 }
 
 export async function addMeeting(user: User,
-  classId: string, meetingKind: string, whatDays: number[], start: string, end: string) {
+  classId: string, meetingKind: string, whatDays: number[], start: string, end: string, location?: string | null) {
   const { error } = await supabase
     .from('meetings')
     .insert(
-      { user_id: user.id, class_id: classId, kind: meetingKind, weekdays: whatDays, start_time: start, end_time: end},
+      { user_id: user.id, class_id: classId, kind: meetingKind, weekdays: whatDays, start_time: start, end_time: end, location: location || null},
     )
   return error
 }
 
-export async function deleteMeeting(classId: string) {
+export async function deleteMeeting(meetingId: string) {
   const { error } = await supabase
     .from('meetings')
-    .delete().eq('id', classId)
+    .delete().eq('id', meetingId)
   return error
 }
 
@@ -42,6 +42,7 @@ export async function updateMeeting(meetingId: string, changes: Partial<Omit<Mee
 export type Meeting = {
   id: string
   kind: string
+  //sunday is 0 through saturday is 6
   weekdays: number[]
   start_time: string
   end_time: string

@@ -3,6 +3,16 @@ import type { Session } from '@supabase/supabase-js'
 import { signInWithGoogle, signOut, getSession, onSessionChange } from './api/auth'
 import { createProfileIfMissing } from './api/profiles'
 import { listClasses, addClass, type Class, deleteClass, updateClass } from './api/classes'
+import { listAllMeetings, addMeeting, deleteMeeting, type Meeting } from './api/meetings'
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tues', 'Weds', 'Thurs', 'Fri', 'Sat']
+function formatTime(t: string) {
+  const [h, m] = t.split(':')
+  const hour = Number(h)
+  const suffix = hour >= 12 ? 'PM' : 'AM'
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12
+  return `${hour12}:${m} ${suffix}`
+}
 
 function App() {
   const[session, setSession] = useState<Session | null>(null)
@@ -15,6 +25,19 @@ function App() {
   const [editColor, setEditColor] = useState('')
   const [editFirstDay, setEditFirstDay] = useState('')
   const [editLastDay, setEditLastDay] = useState('')
+  const [meetings, setMeetings] = useState<Meeting[]>([])
+  const [addingMeetingFor, setAddingMeetingFor] = useState<string | null>(null)
+  const [newKind, setNewKind] = useState('')
+  const [newDays, setNewDays] = useState<number[]>([])
+  const [newStart, setNewStart] = useState('')
+  const [newEnd, setNewEnd] = useState('')
+  const [newLocation, setNewLocation] = useState('')
+  const [editingMeetingId, setEditingMeetingId] = useState<string | null>(null)
+  const [editKind, setEditKind] = useState('')
+  const [editDays, setEditDays] = useState<number[]>([])
+  const [editStart, setEditStart] = useState('')
+  const [editEnd, setEditEnd] = useState('')
+  const [editLocation, setEditLocation] = useState('')
 
   useEffect(() => {
     getSession().then(setSession)
@@ -26,6 +49,7 @@ function App() {
     if(session){
       createProfileIfMissing(session.user)
       listClasses().then(setClasses)
+      listAllMeetings().then(setMeetings)
     }
   }, [session])
 
@@ -33,6 +57,90 @@ function App() {
     return <button onClick={signInWithGoogle}>Sign in with Google</button>
   }
     
+  function resetNewMeeting() {
+    setAddingMeetingFor(null)
+    setNewKind('')
+    setNewDays([])
+    setNewStart('')
+    setNewEnd('')
+    setNewLocation('')
+  }
+
+    async function handleDeleteClass(c: Class) {
+      if (!window.confirm(`Delete ${c.code}?`)) return
+      const error = await deleteClass(c.id)
+      if(error){
+        console.log(error)
+      } else{
+        listClasses().then(setClasses)
+      }
+    }
+
+  async function startEditingClass(c: Class) {
+    setEditingId(c.id)
+    setEditCode(c.code)
+    setEditName(c.name)
+    setEditColor(c.color ?? '')
+    setEditFirstDay(c.first_day ?? '')
+    setEditLastDay(c.last_day ?? '')
+  }
+
+  async function handleSaveClass(c: Class) {
+    if (!editCode || !editName) return
+
+    const error = await updateClass(c.id, {
+      code: editCode,
+      name: editName,
+      color: editColor || null,
+      first_day: editFirstDay || null,
+      last_day: editLastDay || null,
+    })
+
+    if(error){
+      console.log(error)
+    }else{
+      setEditingId(null)
+      listClasses().then(setClasses)
+    }
+  }
+
+  async function handleDeleteMeeting(m: Meeting) {
+    if (!window.confirm(`Delete this ${m.kind}?`)) return
+    const error = await deleteMeeting(m.id)
+    if (error) {
+      console.log(error)
+    } else {
+      listAllMeetings().then(setMeetings)
+    }
+  }
+
+  const handleAddMeeting = async(classId: string) => {
+    if (!newKind || newDays.length === 0 || !newStart || !newEnd) return
+    if (newStart >= newEnd) return
+    const error = await addMeeting(session.user, classId, newKind, newDays, newStart, newEnd, newLocation)
+    if (error) {
+      console.log(error)
+    } else {
+      resetNewMeeting()
+      listAllMeetings().then(setMeetings)
+    }
+  }
+
+  const handleAddClass = async() => {
+    if (!classCode || !className){
+      return;
+    }
+
+    const error = await addClass(session.user, classCode, className)
+
+    if(error){
+      console.log(error)
+    } else{
+      setClassCode('')
+      setClassName('')
+      listClasses().then(setClasses)
+    }
+  }
 
   return (
     <div>
@@ -50,67 +158,55 @@ function App() {
                 <input type="color" value={editColor || '#cccccc'} onChange={(e) => setEditColor(e.target.value)} />
                 <input type="date" value={editFirstDay} onChange={(e) => setEditFirstDay(e.target.value)} />
                 <input type="date" value={editLastDay} onChange={(e) => setEditLastDay(e.target.value)} />
-                <button onClick={async() => {
-                  if (!editCode || !editName) return
-
-                  const error = await updateClass(c.id, {
-                    code: editCode,
-                    name: editName,
-                    color: editColor || null,
-                    first_day: editFirstDay || null,
-                    last_day: editLastDay || null,
-                  }) 
-
-                  if(error){
-                    console.log(error)
-                  }else{
-                    setEditingId(null)
-                    listClasses().then(setClasses)
-                  }
-                }}>Save</button>
+                <button onClick={() => handleSaveClass(c)}>Save</button>
                 <button onClick={() => setEditingId(null)}>Cancel</button>
               </>
               ) : (
               <>
             {c.code}: {c.name}
-            <button onClick={async() => {
-              if (!window.confirm(`Delete ${c.code}?`)) return
-              const error = await deleteClass(c.id)
-              if(error){
-                console.log(error)
-              } else{
-                listClasses().then(setClasses)
-              }
-            }}>Delete Class</button>
-            <button onClick={async() => {
-              setEditingId(c.id)
-              setEditCode(c.code)
-              setEditName(c.name)
-              setEditColor(c.color ?? '')
-              setEditFirstDay(c.first_day ?? '')
-              setEditLastDay(c.last_day ?? '')
-            }}>Edit</button>
+            <button onClick={() => handleDeleteClass(c)}>Delete Class</button>
+            <button onClick={() => startEditingClass(c)}>Edit</button>
+            <ul>
+              {meetings.filter(m => m.class_id === c.id).map((m) => (
+                <li key={m.id}>
+                  {m.kind} · {m.weekdays.map(d => DAY_NAMES[d]).join('/')} · {formatTime(m.start_time)} - {formatTime(m.end_time)}
+                  {m.location && ` · ${m.location}`}
+                  <button onClick={() => handleDeleteMeeting(m)}>Delete</button>
+                </li>
+              ))}
+            </ul>
+            {addingMeetingFor === c.id ? (
+            <>
+              <input placeholder="Kind (Lecture, Lab...)" value={newKind} onChange={(e) => setNewKind(e.target.value)} />
+              {DAY_NAMES.map((name, i) => (
+                <label key={i}>
+                  <input
+                    type="checkbox"
+                    checked={newDays.includes(i)}
+                    onChange={() => setNewDays(
+                      newDays.includes(i)
+                        ? newDays.filter(d => d !== i)
+                        : [...newDays, i].sort((a, b) => a - b)
+                    )}
+                  />
+                  {name}
+                </label>
+              ))}
+              <input type="time" value={newStart} onChange={(e) => setNewStart(e.target.value)} />
+              <input type="time" value={newEnd} onChange={(e) => setNewEnd(e.target.value)} />
+              <input placeholder="Location (optional)" value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
+              <button onClick={() => handleAddMeeting(c.id)}>Save Meeting</button>
+              <button onClick={resetNewMeeting}>Cancel</button>
+            </>
+          ) : (
+            <button onClick={() => setAddingMeetingFor(c.id)}>Add Meeting</button>
+          )}
                     </>
           )}
           </li>
         ))}
       </ul>
-      <button onClick={async() => {
-        if (!classCode || !className){
-          return;
-        }
-
-        const error = await addClass(session.user, classCode, className)
-        
-        if(error){
-          console.log(error)
-        } else{
-          setClassCode('')
-          setClassName('')
-          listClasses().then(setClasses)
-
-        }
-      }}>Add Class</button>
+      <button onClick={handleAddClass}>Add Class</button>
     </div>
   )
 }
