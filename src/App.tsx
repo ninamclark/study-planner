@@ -139,6 +139,16 @@ function App() {
     }
   }
 
+  async function handleDeleteAssignment(a: Assignment) {
+    if (!window.confirm(`Delete ${a.title}?`)) return
+    const error = await deleteAssignment(a.id)
+    if (error) {
+      console.log(error)
+    } else {
+      listAllAssignments().then(setAssignments)
+    }
+  }
+
   const handleAddMeeting = async(classId: string) => {
     if (!newKind || newDays.length === 0 || !newStart || !newEnd) return
     if (newStart >= newEnd) return
@@ -315,6 +325,7 @@ function App() {
         {assignments.map((a) => (
           <li key={a.id}>
             {a.title} · {a.due_at ? new Date(a.due_at).toLocaleString() : 'No due date'}
+            <button onClick={() => handleDeleteAssignment(a)}>Delete</button>
           </li>
         ))}
       </ul>
