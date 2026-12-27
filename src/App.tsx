@@ -4,6 +4,7 @@ import { signInWithGoogle, signOut, getSession, onSessionChange } from './api/au
 import { createProfileIfMissing } from './api/profiles'
 import { listClasses, addClass, type Class, deleteClass, updateClass } from './api/classes'
 import { listAllMeetings, addMeeting, deleteMeeting, type Meeting, updateMeeting } from './api/meetings'
+import { listAllAssignments, addAssignment, deleteAssignment, type Assignment, updateAssignment } from './api/assignments'
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tues', 'Weds', 'Thurs', 'Fri', 'Sat']
 function formatTime(t: string) {
@@ -38,6 +39,12 @@ function App() {
   const [editStart, setEditStart] = useState('')
   const [editEnd, setEditEnd] = useState('')
   const [editLocation, setEditLocation] = useState('')
+  const [assignments, setAssignments] = useState<Assignment[]>([])
+  const [newTitle, setNewTitle] = useState('')
+  const [newClassId, setNewClassId] = useState('')
+  const [newDue, setNewDue] = useState('')
+  const [newHours, setNewHours] = useState('')
+  const [newType, setNewType] = useState('')
 
   useEffect(() => {
     getSession().then(setSession)
@@ -50,6 +57,7 @@ function App() {
       createProfileIfMissing(session.user)
       listClasses().then(setClasses)
       listAllMeetings().then(setMeetings)
+      listAllAssignments().then(setAssignments)
     }
   }, [session])
 
@@ -64,6 +72,14 @@ function App() {
     setNewStart('')
     setNewEnd('')
     setNewLocation('')
+  }
+
+  function resetNewAssignment() {
+    setNewTitle('')
+    setNewClassId('')
+    setNewDue('')
+    setNewHours('')
+    setNewType('')
   }
 
     async function handleDeleteClass(c: Class) {
@@ -132,6 +148,21 @@ function App() {
     } else {
       resetNewMeeting()
       listAllMeetings().then(setMeetings)
+    }
+  }
+
+  const handleAddAssignment = async() => {
+    if (!newTitle || !newClassId) return
+    const dueAt = newDue ? new Date(newDue).toISOString() : null
+    const hours = newHours ? Number(newHours) : null
+
+    const error = await addAssignment(newClassId, newTitle, dueAt, hours, null, null, session.user, newType || null, null)
+
+    if(error){
+      console.log(error)
+    } else{
+      resetNewAssignment() 
+      listAllAssignments().then(setAssignments)
     }
   }
 
