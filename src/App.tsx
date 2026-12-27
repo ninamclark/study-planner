@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { signInWithGoogle, signOut, getSession, onSessionChange } from './api/auth'
 import { createProfileIfMissing } from './api/profiles'
 import { listClasses, addClass, type Class, deleteClass, updateClass } from './api/classes'
-import { listAllMeetings, addMeeting, deleteMeeting, type Meeting } from './api/meetings'
+import { listAllMeetings, addMeeting, deleteMeeting, type Meeting, updateMeeting } from './api/meetings'
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tues', 'Weds', 'Thurs', 'Fri', 'Sat']
 function formatTime(t: string) {
@@ -76,13 +76,22 @@ function App() {
       }
     }
 
-  async function startEditingClass(c: Class) {
+  function startEditingClass(c: Class) {
     setEditingId(c.id)
     setEditCode(c.code)
     setEditName(c.name)
     setEditColor(c.color ?? '')
     setEditFirstDay(c.first_day ?? '')
     setEditLastDay(c.last_day ?? '')
+  }
+
+  function startEditingMeeting(m: Meeting) {
+    setEditingMeetingId(m.id)
+    setEditKind(m.kind)
+    setEditDays(m.weekdays)
+    setEditStart(m.start_time.slice(0, 5))
+    setEditEnd(m.end_time.slice(0, 5))
+    setEditLocation(m.location ?? '')   // could be null
   }
 
   async function handleSaveClass(c: Class) {
@@ -122,6 +131,30 @@ function App() {
       console.log(error)
     } else {
       resetNewMeeting()
+      listAllMeetings().then(setMeetings)
+    }
+  }
+
+
+  async function handleSaveMeeting(m:Meeting){
+    if(!editKind || editDays.length === 0 || !editStart || !editEnd){
+      return;
+    }
+    if(editStart >= editEnd){
+      return;
+    }
+    const error = await updateMeeting(m.id, {
+      kind: editKind,
+      weekdays: editDays,
+      start_time: editStart,
+      end_time: editEnd,
+      location: editLocation || null,
+    })
+
+    if(error){
+      console.log(error)
+    }else{
+      setEditingMeetingId(null)
       listAllMeetings().then(setMeetings)
     }
   }
@@ -169,9 +202,37 @@ function App() {
             <ul>
               {meetings.filter(m => m.class_id === c.id).map((m) => (
                 <li key={m.id}>
+                  {editingMeetingId === m.id ? (
+                    <>
+                    <input placeholder="Kind (Lecture, Lab...)" value={editKind} onChange={(e) => setEditKind(e.target.value)} />
+                    {DAY_NAMES.map((name, i) => (
+                      <label key={i}>
+                        <input
+                          type="checkbox"
+                          checked={editDays.includes(i)}
+                          onChange={() => setEditDays(
+                            editDays.includes(i)
+                              ? editDays.filter(d => d !== i)
+                              : [...editDays, i].sort((a, b) => a - b)
+                          )}
+                        />
+                        {name}
+                      </label>
+                    ))}
+                    <input type="time" value={editStart} onChange={(e) => setEditStart(e.target.value)} />
+                    <input type="time" value={editEnd} onChange={(e) => setEditEnd(e.target.value)} />
+                    <input placeholder="Location (optional)" value={editLocation} onChange={(e) => setEditLocation(e.target.value)} />
+                    <button onClick={() => handleSaveMeeting(m)}>Save</button>
+                    <button onClick={() => setEditingMeetingId(null)}>Cancel</button>
+                    </>
+                  ): (
+                    <>
                   {m.kind} · {m.weekdays.map(d => DAY_NAMES[d]).join('/')} · {formatTime(m.start_time)} - {formatTime(m.end_time)}
                   {m.location && ` · ${m.location}`}
                   <button onClick={() => handleDeleteMeeting(m)}>Delete</button>
+                  <button onClick={() => startEditingMeeting(m)}>Edit</button>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
