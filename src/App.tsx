@@ -299,6 +299,25 @@ function App() {
         ))}
       </ul>
       <button onClick={handleAddClass}>Add Class</button>
+      <h2>Assignments</h2>
+      <select value={newClassId} onChange={(e) => setNewClassId(e.target.value)}>
+      <option value="">Pick a class</option>
+      {classes.map((c) => (
+        <option key={c.id} value={c.id}>{c.code}</option>
+      ))}
+      </select>
+      <input placeholder="Type (Homework, Exam...)" value={newType} onChange={(e) => setNewType(e.target.value)} />
+      <input placeholder="Title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+      <input type="datetime-local" value={newDue} onChange={(e) => setNewDue(e.target.value)} />
+      <input placeholder= "Hours estimated" type="number" step="0.5" value={newHours} onChange={(e) => setNewHours(e.target.value)} />
+      <button onClick={() => handleAddAssignment()}>Add Assignment</button>
+      <ul>
+        {assignments.map((a) => (
+          <li key={a.id}>
+            {a.title} · {a.due_at ? new Date(a.due_at).toLocaleString() : 'No due date'}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
