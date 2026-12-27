@@ -5,6 +5,7 @@ import { createProfileIfMissing } from './api/profiles'
 import { listClasses, addClass, type Class, deleteClass, updateClass } from './api/classes'
 import { listAllMeetings, addMeeting, deleteMeeting, type Meeting, updateMeeting } from './api/meetings'
 import { listAllAssignments, addAssignment, deleteAssignment, type Assignment, updateAssignment } from './api/assignments'
+import { format } from 'date-fns'
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tues', 'Weds', 'Thurs', 'Fri', 'Sat']
 function formatTime(t: string) {
@@ -45,6 +46,12 @@ function App() {
   const [newDue, setNewDue] = useState('')
   const [newHours, setNewHours] = useState('')
   const [newType, setNewType] = useState('')
+  const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editClassId, setEditClassId] = useState('')
+  const [editDue, setEditDue] = useState('')
+  const [editHours, setEditHours] = useState('')
+  const [editType, setEditType] = useState('') 
 
   useEffect(() => {
     getSession().then(setSession)
@@ -82,15 +89,15 @@ function App() {
     setNewType('')
   }
 
-    async function handleDeleteClass(c: Class) {
-      if (!window.confirm(`Delete ${c.code}?`)) return
-      const error = await deleteClass(c.id)
-      if(error){
-        console.log(error)
-      } else{
-        listClasses().then(setClasses)
-      }
+  async function handleDeleteClass(c: Class) {
+    if (!window.confirm(`Delete ${c.code}?`)) return
+    const error = await deleteClass(c.id)
+    if(error){
+      console.log(error)
+    } else{
+      listClasses().then(setClasses)
     }
+  }
 
   function startEditingClass(c: Class) {
     setEditingId(c.id)
@@ -108,6 +115,15 @@ function App() {
     setEditStart(m.start_time.slice(0, 5))
     setEditEnd(m.end_time.slice(0, 5))
     setEditLocation(m.location ?? '')   // could be null
+  }
+
+  function startEditingAssignment(a: Assignment) {
+    setEditingAssignmentId(a.id)
+    setEditTitle(a.title)
+    setEditClassId(a.class_id ?? '')
+    setEditHours(a.est_hours?.toString() ?? '')
+    setEditDue(a.due_at ? format(new Date(a.due_at), "yyyy-MM-dd'T'HH:mm") : '')
+    setEditType(a.type ?? '')
   }
 
   async function handleSaveClass(c: Class) {
@@ -197,6 +213,29 @@ function App() {
     }else{
       setEditingMeetingId(null)
       listAllMeetings().then(setMeetings)
+    }
+  }
+
+  async function handleSaveAssignment(a: Assignment){
+    if(!editClassId || !editTitle){
+      return;
+    }
+    const dueAt = editDue ? new Date(editDue).toISOString() : null
+    const hours = editHours ? Number(editHours) : null
+
+    const error = await updateAssignment(a.id, {
+      title: editTitle,
+      class_id: editClassId,
+      due_at: dueAt,
+      est_hours: hours,
+      type: editType || null,
+    })
+
+    if(error){
+      console.log(error)
+    }else{
+      setEditingAssignmentId(null)
+      listAllAssignments().then(setAssignments)
     }
   }
 
@@ -324,8 +363,28 @@ function App() {
       <ul>
         {assignments.map((a) => (
           <li key={a.id}>
-            {a.title} · {a.due_at ? new Date(a.due_at).toLocaleString() : 'No due date'}
-            <button onClick={() => handleDeleteAssignment(a)}>Delete</button>
+            {editingAssignmentId === a.id ? (
+              <>
+                <select value={editClassId} onChange={(e) => setEditClassId(e.target.value)}>
+                  <option value="">Pick a class</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>{c.code}</option>
+                  ))}
+                </select>
+                <input placeholder="Type (Homework, Exam...)" value={editType} onChange={(e) => setEditType(e.target.value)} />
+                <input placeholder="Title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+                <input type="datetime-local" value={editDue} onChange={(e) => setEditDue(e.target.value)} />
+                <input placeholder= "Hours estimated" type="number" step="0.5" value={editHours} onChange={(e) => setEditHours(e.target.value)} />
+                <button onClick={() => handleSaveAssignment(a)}>Save</button>
+                <button onClick={() => setEditingAssignmentId(null)}>Cancel</button>
+              </>
+            ) : (
+              <>
+                {a.title} · {a.due_at ? new Date(a.due_at).toLocaleString() : 'No due date'}
+                <button onClick={() => handleDeleteAssignment(a)}>Delete</button>
+                <button onClick={() => startEditingAssignment(a)}>Edit</button>
+              </>
+            )}
           </li>
         ))}
       </ul>
